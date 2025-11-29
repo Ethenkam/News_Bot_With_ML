@@ -16,7 +16,6 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     level=logging.INFO
 )
-# Упрощённые категории (3 штуки)
 CATEGORIES = [
     "Интернет и СМИ", "Мир", "Наука и техника", "Путешествия", "Россия",
     "Силовые структуры", "Спорт", "Среда обитания", "Ценности", "Экономика"
@@ -72,7 +71,7 @@ async def handle_sentiment(update: Update, context: ContextTypes.DEFAULT_TYPE):
     category = user_category_choice[user_id]
     await update.message.reply_text(f"Ищу {sentiment_choice.lower()} новости по теме: {category}...")
 
-    # Получаем МНОГО новостей (50), чтобы отфильтровать их через ТВОЙ классификатор
+    # Получаем МНОГО новостей (500), чтобы отфильтровать их через МОЙ классификатор
     articles = fetch_news(query="новости", language="ru", page_size=500)
     if not articles:
         await update.message.reply_text("Не удалось загрузить новости.")
@@ -86,8 +85,6 @@ async def handle_sentiment(update: Update, context: ContextTypes.DEFAULT_TYPE):
         sentiment_filter = {"NEGATIVE", "VERY_NEGATIVE"}
     elif sentiment_choice == "Нейтральные":
         sentiment_filter = {"NEUTRAL"}
-
-    # 🔥 Фильтрация через ТВОЙ классификатор
     shown = 0
     for a in articles:
         if shown >= 3:
