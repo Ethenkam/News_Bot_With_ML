@@ -16,13 +16,13 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     level=logging.INFO
 )
-# Категории из модели классификации новостей
 CATEGORIES = [
-    "Мир", "Наука и техника", "Спорт", "Среда обитания", "Экономика", "Любые"
+    "Интернет и СМИ", "Мир", "Наука и техника", "Путешествия", "Россия",
+    "Силовые структуры", "Спорт", "Среда обитания", "Ценности", "Экономика"
 ]
 
 # Варианты тональности
-SENTIMENT_OPTIONS = ["Позитивные", "Негативные", "Нейтральные", "Все"]
+SENTIMENT_OPTIONS = ["Позитивные", "Негативные", "Нейтральные", "Любые"]
 async def analyze_news_for_user(article_text: str, update: Update):
     sent = analyze_sentiment(article_text)
 
@@ -33,10 +33,6 @@ async def analyze_news_for_user(article_text: str, update: Update):
         f"📊 Тональность: {label_ru} ({score:.1%})"
     )
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user_id = update.effective_user.id
-    if user_id in shown_articles:
-        shown_articles[user_id].clear()
-        
     await update.message.reply_text(
         "Выберите категорию новостей:",
         reply_markup=get_category_keyboard()
@@ -73,21 +69,10 @@ async def handle_sentiment(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     category = user_category_choice[user_id]
-    if category == "Любые":
-        await update.message.reply_text(f"Ищу {sentiment_choice.lower()} новости по всем темам...\n"
-                                       "Это может занять немного времени, так как мы анализируем много новостей.")
-    else:
-        await update.message.reply_text(f"Ищу {sentiment_choice.lower()} новости по теме: {category}...\n"
-                                       "Это может занять немного времени, так как мы анализируем много новостей.")
+    await update.message.reply_text(f"Ищу {sentiment_choice.lower()} новости по теме: {category}...")
 
-    if user_id not in shown_articles:
-        shown_articles[user_id] = set()
-
-    # Получаем МНОГО новостей (50), чтобы отфильтровать их через МОЙ классификатор
-    articles = fetch_news(query="новости", language="ru", page_size=100)
-    if not articles:
-        await update.message.reply_text("Не удалось загрузить новости.")
-        return
+    # Получаем МНОГО новостей (500), чтобы отфильтровать их через МОЙ классификатор
+    articles = fetch_news(query="новости", language="ru", page_size=500)
     if not articles:
         await update.message.reply_text("Не удалось загрузить новости.")
         return
@@ -100,31 +85,22 @@ async def handle_sentiment(update: Update, context: ContextTypes.DEFAULT_TYPE):
         sentiment_filter = {"NEGATIVE", "VERY_NEGATIVE"}
     elif sentiment_choice == "Нейтральные":
         sentiment_filter = {"NEUTRAL"}
-
-
     shown = 0
-    checked = 0
     for a in articles:
-        if shown >= 3 or checked >= 200:
+        if shown >= 3:
             break
 
         full_text = (a["title"] + " " + a.get("description", "")).strip()
 
-        checked += 1
-
-        if category != "Любые":
-            predicted_cat = predict_category(full_text)
-            if predicted_cat != category:
-                continue
+        # 1. Классифицируем категорию
+        predicted_cat = predict_category(full_text)
+        if predicted_cat != category:
+            continue  # не наша тема → пропускаем
 
         # 2. Анализируем тональность
         sent = analyze_sentiment(full_text)
-        if sentiment_filter and sent["internal_label"] not in sentiment_filter:
-            continue
-
-        # Skip if article was already shown to this user
-        if user_id in shown_articles and a["url"] in shown_articles[user_id]:
-            continue
+        if sentiment_filter and sent["label"] not in sentiment_filter:
+            continue  # не подходит по тональности → пропускаем
 
         # 3. Отправляем пользователю
         label_ru = get_sentiment_label_ru(sent["label"])
@@ -135,25 +111,12 @@ async def handle_sentiment(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"<a href='{a['url']}'>Читать далее</a>"
         )
         await update.message.reply_text(message, parse_mode="HTML", disable_web_page_preview=True)
-        shown_articles[user_id].add(a["url"])
         shown += 1
 
-        if len(shown_articles[user_id]) > 100:
-            urls_to_remove = list(shown_articles[user_id])[:-50]
-            for url in urls_to_remove:
-                shown_articles[user_id].discard(url)
-
     if shown == 0:
-        if sentiment_choice == "Все":
-            await update.message.reply_text(
-                "Не удалось найти подходящих новостей. Попробуйте выбрать другую категорию."
-            )
-        else:
-            await update.message.reply_text(
-                f"Не удалось найти {sentiment_choice.lower()} новости по теме {category}. "
-                "Попробуйте выбрать другую категорию или «Все» для просмотра всех новостей.\n"
-                "Примечание: Новости обычно публикуются в нейтральном тоне, поэтому позитивные и негативные могут встречаться редко."
-            )
+        await update.message.reply_text(
+            "Не удалось найти подходящих новостей. Попробуйте выбрать другую категорию или «Любые»."
+        )
 
     await update.message.reply_text(
         "Хотите выбрать другую категорию?",
@@ -168,7 +131,7 @@ async def news(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     articles = fetch_news(query=query, language="ru", page_size=3)
     if not articles:
-        await update.message.reply_text("К сожалению, ничего не нашёл")
+        await update.message.reply_text("К сожалению, ничего не нашёл 😕")
         return
 
     for i, a in enumerate(articles, 1):
@@ -198,10 +161,6 @@ def get_sentiment_keyboard():
     return ReplyKeyboardMarkup(buttons, resize_keyboard=True, one_time_keyboard=True)
 # Простое хранилище: user_id → выбранная категория
 user_category_choice = {}
-
-# Хранилище для уже показанных новостей: user_id → set of shown article URLs
-shown_articles = {}
-
 def main():
     if not TELEGRAM_BOT_TOKEN:
         raise ValueError("Не указан TELEGRAM_BOT_TOKEN в .env!")
