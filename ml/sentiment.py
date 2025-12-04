@@ -7,27 +7,38 @@ _sentiment_pipeline = pipeline(
     tokenizer="tabularisai/multilingual-sentiment-analysis",
     device="xpu"
 )
+# Ключи — точь-в-точь как возвращаются из модели
 LABEL_MAP = {
-    "VERY_NEGATIVE": "Очень негативная",
-    "NEGATIVE": "Негативная",
-    "NEUTRAL": "Нейтральная",
-    "POSITIVE": "Позитивная",
-    "VERY_POSITIVE": "Очень позитивная"
+    "Very Negative": "Очень негативная",
+    "Negative": "Негативная",
+    "Neutral": "Нейтральная",
+    "Positive": "Позитивная",
+    "Very Positive": "Очень позитивная"
 }
+
+# Mapping for internal filtering in bot
+FILTER_LABELS = {
+    "Very Negative": "VERY_NEGATIVE",
+    "Negative": "NEGATIVE",
+    "Neutral": "NEUTRAL",
+    "Positive": "POSITIVE",
+    "Very Positive": "VERY_POSITIVE"
+}
+
 
 def analyze_sentiment(text: str) -> dict:
     if not text or not text.strip():
-        return {"label": "NEUTRAL", "score": 1.0}
+        return {"label": "Neutral", "score": 1.0}
 
-    # Обрезаем до 512 символов (грубо, но работает для быстрого прототипа)
-    # Для продакшена — лучше токенизировать и урезать по токенам
-    truncated_text = text[:512]
+    truncated = text[:512]
+    result = _sentiment_pipeline(truncated)
+    raw_label = result[0]["label"]  # ← НЕ трогаем: "Positive", "Very Negative" и т.д.
+    score = float(result[0]["score"])
 
-    result = _sentiment_pipeline(truncated_text)
-    # pipeline возвращает список, берем первый элемент
-    return {
-        "label": result[0]["label"].upper(),  # например: "POSITIVE"
-        "score": float(result[0]["score"])
-    }
+    internal_label = FILTER_LABELS.get(raw_label, "NEUTRAL")
+
+    return {"label": raw_label, "score": score, "internal_label": internal_label}
+
+
 def get_sentiment_label_ru(label_en: str) -> str:
-    return LABEL_MAP.get(label_en, label_en)
+    return LABEL_MAP.get(label_en, "Неизвестная тональность")
