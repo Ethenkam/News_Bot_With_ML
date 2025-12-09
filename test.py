@@ -4,7 +4,7 @@ pipe = pipeline(
     task="text-classification",
     model="tabularisai/multilingual-sentiment-analysis",
     tokenizer="tabularisai/multilingual-sentiment-analysis",
-    device="xpu"
+    device="cpu"
 )
 
 texts = [

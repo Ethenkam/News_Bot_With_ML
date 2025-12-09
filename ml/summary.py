@@ -4,7 +4,7 @@ _summary_pipeline = pipeline(
     "summarization",
     model="IlyaGusev/rut5_base_sum_gazeta",
     tokenizer="IlyaGusev/rut5_base_sum_gazeta",
-    device="xpu"
+    device="cpu"
 )
 
 def summarize_text(text: str) -> str:

@@ -5,7 +5,7 @@ _sentiment_pipeline = pipeline(
     task="text-classification",
     model="tabularisai/multilingual-sentiment-analysis",
     tokenizer="tabularisai/multilingual-sentiment-analysis",
-    device="xpu"
+    device="cpu"
 )
 # Ключи — точь-в-точь как возвращаются из модели
 LABEL_MAP = {

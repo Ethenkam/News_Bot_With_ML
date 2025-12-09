@@ -7,7 +7,7 @@ _category_pipeline = pipeline(
     "text-classification",
     model="Ethencam/lenta-news-classifier-xlm-roberta",
     tokenizer="Ethencam/lenta-news-classifier-xlm-roberta",
-    device="xpu"  # для GPU/XPU
+    device="cpu"  # для GPU/XPU
 )
 
 def predict_category(text: str) -> str:

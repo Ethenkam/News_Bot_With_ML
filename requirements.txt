@@ -1,0 +1,7 @@
+transformers
+torch
+sentencepiece
+protobuf
+requests
+python-telegram-bot
+python-dotenv
