@@ -1,5 +1,6 @@
 import sys
 import os
+import asyncio
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from telegram import ReplyKeyboardMarkup
 from telegram.ext import (
@@ -11,6 +12,7 @@ from config.settings import TELEGRAM_BOT_TOKEN
 from api.news import fetch_news
 from ml.sentiment import analyze_sentiment, get_sentiment_label_ru
 from ml.category import predict_category
+from ml.summary import summarize_text
 # Логирование
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -104,9 +106,14 @@ async def handle_sentiment(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         # 3. Отправляем пользователю
         label_ru = get_sentiment_label_ru(sent["label"])
+
+        # Генерируем краткое содержание (summary)
+        summary = await asyncio.to_thread(summarize_text, full_text)
+
         message = (
             f"📰 <b>{a['title']}</b>\n"
             f"{a['description']}\n"
+            f"📝 <b>Кратко:</b> {summary}\n"
             f"📊 Тональность: {label_ru} ({sent['score']:.1%})\n"
             f"<a href='{a['url']}'>Читать далее</a>"
         )
@@ -143,10 +150,14 @@ async def news(update: Update, context: ContextTypes.DEFAULT_TYPE):
         label_ru = get_sentiment_label_ru(sent["label"])
         score_percent = f"{sent['score']:.1%}"
 
+        # Генерируем краткое содержание (summary)
+        summary = await asyncio.to_thread(summarize_text, full_text)
+
         # Формируем сообщение
         message = (
             f"📰 <b>{i}. {a['title']}</b>\n"
             f"{a['description']}\n"
+            f"📝 <b>Кратко:</b> {summary}\n"
             f"📊 Тональность: {label_ru} ({score_percent})\n"
             f"<a href='{a['url']}'>Читать далее</a>"
         )
